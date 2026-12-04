@@ -31,6 +31,8 @@ namespace DMZ.Legacy.LoginScreen
         /// Called when the sign-in to an existing account failed after <see cref="BeforeAccountSwitch"/>, the guest is signed in again
         /// </summary>
         public Action AccountSwitchFailed { get; set; }
+        public Func<Task> BeforeAccountDelete { get; set; }
+        public Action AccountDeleted { get; set; }
 
         private readonly LogInModel _model;
         private readonly string _environmentName;
@@ -714,10 +716,17 @@ namespace DMZ.Legacy.LoginScreen
         private async void DeleteAccountAsync()
         {
             _model.OnRequestAwait?.Invoke(true);
+            bool isDeleted = false;
 
             try
             {
+                if (BeforeAccountDelete != null)
+                {
+                    await BeforeAccountDelete();
+                }
+
                 await AuthenticationService.Instance.DeleteAccountAsync();
+                isDeleted = true;
                 DebugLog("DeleteAccountAsync: Delete is successful.");
             }
             catch (Exception e)
@@ -728,6 +737,11 @@ namespace DMZ.Legacy.LoginScreen
             finally
             {
                 _model.OnRequestAwait?.Invoke(false);
+            }
+
+            if (isDeleted)
+            {
+                AccountDeleted?.Invoke();
             }
         }
 
