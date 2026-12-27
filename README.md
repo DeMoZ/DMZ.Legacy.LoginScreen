@@ -15,3 +15,8 @@ Buttons of providers that are not registered or not supported on the platform ar
 - A signed-in guest: the identity is linked to the guest, the player id stays. If another player has the identity
   (`AccountAlreadyLinked`), the guest switches to that player the same way as the log in with a name from the guest card
   (`BeforeAccountSwitch`, `OnAccountSwitched`, `AccountSwitchFailed`).
+
+## Status labels and response formatting
+
+- `_confirmStatusLbl` (optional) shows `Signed`-state errors when `_confirmContent` is active (such as `ResponseType.DeleteFailed`). `_guestStatusLbl` is only used when `_guestContent` is active and `_confirmContent` is closed.
+- `LogInView.Init(model, formatResponse)` accepts an optional `Func<ResponseType, string>` delegate so host apps can localize server status messages without adding a localization dependency to this package.
