@@ -732,7 +732,7 @@ namespace DMZ.Legacy.LoginScreen
             catch (Exception e)
             {
                 DebugLogError($"DeleteAccountAsync, Failed to delete account:\n{e}");
-                _model.OnLoginRespond?.Invoke(ResponseType.Error);
+                _model.OnLoginRespond?.Invoke(ResponseType.DeleteFailed);
             }
             finally
             {

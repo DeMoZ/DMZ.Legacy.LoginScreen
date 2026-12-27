@@ -17,6 +17,7 @@ namespace DMZ.Legacy.LoginScreen
         Error,
         ExistsAlready,
         InvalidPassword,
+        DeleteFailed,
     }
 
     [Flags]

@@ -48,6 +48,7 @@ namespace DMZ.Legacy.LoginScreen
         [SerializeField] private Button _logOutBtn;
         [SerializeField] private Button _deleteBtn;
         [SerializeField] private GameObject _confirmContent;
+        [SerializeField] private TMP_Text _confirmStatusLbl;
         [SerializeField] private Button _notSureBtn;
         [SerializeField] private Button _sureBtn;
         [SerializeField] private Button _closeBtn;
@@ -76,6 +77,7 @@ namespace DMZ.Legacy.LoginScreen
         private readonly StringBuilder _hintBuilder = new();
 
         private LogInModel _model;
+        private Func<ResponseType, string> _formatResponse;
         private Color _color;
 
         private void Awake()
@@ -95,9 +97,10 @@ namespace DMZ.Legacy.LoginScreen
             _onEnable?.Invoke(false);
         }
 
-        public void Init(LogInModel model)
+        public void Init(LogInModel model, Func<ResponseType, string> formatResponse = null)
         {
             _model = model;
+            _formatResponse = formatResponse;
 
             _loginFld.onValueChanged.AddListener(s =>
             {
@@ -131,7 +134,11 @@ namespace DMZ.Legacy.LoginScreen
             _deleteBtn.onClick.AddListener(() => EnableConfirmContent(true));
 
             _notSureBtn.onClick.AddListener(() => EnableConfirmContent(false));
-            _sureBtn.onClick.AddListener(() => _model.OnDeleteClick?.Invoke());
+            _sureBtn.onClick.AddListener(() =>
+            {
+                ClearStatus();
+                _model.OnDeleteClick?.Invoke();
+            });
             _closeBtn.onClick.AddListener(() => _model.OnCloseClick?.Invoke());
             if (_saveProgressBtn != null)
             {
@@ -152,7 +159,11 @@ namespace DMZ.Legacy.LoginScreen
                 providerButton.Button.gameObject.SetActive(false);
             }
 
-            _guestBtn.onClick.AddListener(() => _model.OnAuthenticationTypeClick?.Invoke(AuthenticationType.Guest));
+            _guestBtn.onClick.AddListener(() =>
+            {
+                ClearStatus();
+                _model.OnAuthenticationTypeClick?.Invoke(AuthenticationType.Guest);
+            });
             _userAndPasswordBtn.onClick.AddListener(() => _model.OnAuthenticationTypeClick?.Invoke(AuthenticationType.UserAndPassword));
 
             _model.OnSetViewActive += SetViewActive;
@@ -243,23 +254,26 @@ namespace DMZ.Legacy.LoginScreen
             SetStatus(string.Empty);
         }
 
-        /// <summary>The server answer goes to the label of the current state: the form, the login screen or the guest card.</summary>
         private void SetStatus(string text)
         {
+            bool isSelect = _model != null && _model.CurrentLoginViewState == LoginViewState.SelectLoginType;
+            bool isSigned = _model != null && _model.CurrentLoginViewState == LoginViewState.Signed;
+            bool isConfirm = isSigned && _confirmContent != null && _confirmContent.activeSelf;
+            bool isGuestCard = isSigned && !isConfirm && _guestContent != null && _guestContent.activeSelf;
             _statusLbl.text = text;
-            SetOptionalStatus(_selectStatusLbl, LoginViewState.SelectLoginType, text);
-            SetOptionalStatus(_guestStatusLbl, LoginViewState.Signed, text);
+            SetOptionalStatus(_selectStatusLbl, isSelect, text);
+            SetOptionalStatus(_confirmStatusLbl, isConfirm, text);
+            SetOptionalStatus(_guestStatusLbl, isGuestCard, text);
         }
 
-        /// <summary>An optional label is shown only with a text (it takes no room in a layout otherwise).</summary>
-        private void SetOptionalStatus(TMP_Text label, LoginViewState state, string text)
+        private void SetOptionalStatus(TMP_Text label, bool isActiveState, string text)
         {
             if (label == null)
             {
                 return;
             }
 
-            bool isShown = !string.IsNullOrEmpty(text) && _model != null && _model.CurrentLoginViewState == state;
+            bool isShown = !string.IsNullOrEmpty(text) && isActiveState;
             label.text = isShown ? text : string.Empty;
             label.gameObject.SetActive(isShown);
         }
@@ -293,6 +307,7 @@ namespace DMZ.Legacy.LoginScreen
 
         private void EnableConfirmContent(bool isEnable)
         {
+            ClearStatus();
             _logoutContent.SetActive(!isEnable);
             _confirmContent.SetActive(isEnable);
             SetGuestContentActive(!isEnable && _isGuest && _model.CurrentLoginViewState == LoginViewState.Signed);
@@ -341,23 +356,30 @@ namespace DMZ.Legacy.LoginScreen
 
         private void OnSignUpRespond(ResponseType responseType)
         {
+            if (responseType == ResponseType.None)
+            {
+                ClearStatus();
+                return;
+            }
+
+            string message = _formatResponse?.Invoke(responseType);
             switch (responseType)
             {
-                case ResponseType.None:
-                    ClearStatus();
-                    break;
                 case ResponseType.ExistsAlready:
-                    SetStatus("Already exists");
+                    SetStatus(string.IsNullOrEmpty(message) ? "This name is already taken." : message);
                     _loginFld.textComponent.color = _invalidInputTextColor;
                     break;
                 case ResponseType.InvalidPassword:
-                    SetStatus("Invalid login or password");
+                    SetStatus(string.IsNullOrEmpty(message) ? "Invalid name or password." : message);
                     break;
                 case ResponseType.Success:
-                    SetStatus("Success");
+                    SetStatus(string.IsNullOrEmpty(message) ? "Success" : message);
                     break;
                 case ResponseType.Error:
-                    SetStatus("Some Error");
+                    SetStatus(string.IsNullOrEmpty(message) ? "Something went wrong. Please try again." : message);
+                    break;
+                case ResponseType.DeleteFailed:
+                    SetStatus(string.IsNullOrEmpty(message) ? "Couldn’t delete account. Please try again." : message);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(responseType), responseType, null);
